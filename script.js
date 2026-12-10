@@ -74,18 +74,51 @@ if (motionAllowed.matches && 'IntersectionObserver' in window) {
     }
   }, { threshold: 0.13 });
 
-  document.querySelectorAll('[data-reveal]').forEach((element) => reveal.observe(element));
+  document.querySelectorAll('[data-reveal], [data-collage]').forEach((element) => reveal.observe(element));
 }
 
 const heroMedia = document.querySelector('.hero-media');
+const supportsGenie = CSS.supports('clip-path', 'path("M 0 0 H 1 V 1 Z")');
 let scrollFrame = 0;
+let genieActive = false;
+
+function updateGenie() {
+  const height = heroMedia.offsetHeight;
+  const progress = Math.min(1, Math.max(0, (window.scrollY - 16) / (height * 0.78)));
+
+  if (!supportsGenie || !motionAllowed.matches || !progress) {
+    if (genieActive) {
+      heroMedia.style.removeProperty('clip-path');
+      heroMedia.style.removeProperty('transform');
+      heroMedia.style.removeProperty('opacity');
+      genieActive = false;
+    }
+    return;
+  }
+
+  const width = heroMedia.offsetWidth;
+  const destination = width * 0.72;
+  // The lower edge narrows first. The upper edge catches up as the photo drops.
+  const topPinch = progress ** 2;
+  const bottomPinch = 1 - (1 - progress) ** 2;
+  const topLeft = destination * topPinch;
+  const topRight = width + (destination - width) * topPinch;
+  const bottomLeft = (destination - width * 0.04) * bottomPinch;
+  const bottomRight = width + (destination + width * 0.04 - width) * bottomPinch;
+
+  heroMedia.style.clipPath = `path("M ${topLeft} 0 H ${topRight}
+    C ${topRight} ${height * 0.58} ${bottomRight} ${height * 0.42} ${bottomRight} ${height}
+    H ${bottomLeft} C ${bottomLeft} ${height * 0.42} ${topLeft} ${height * 0.58} ${topLeft} 0 Z")`
+    .replace(/\s+/g, ' ');
+  heroMedia.style.transform = `translateY(${63 * progress}%) scaleY(${1 - 0.68 * progress})`;
+  heroMedia.style.opacity = String(Math.min(1, (1 - progress) * 4));
+  genieActive = true;
+}
 
 function updateScroll() {
   scrollFrame = 0;
-  const shift = motionAllowed.matches && desktop.matches ? Math.min(window.scrollY * 0.042, 24) : 0;
-  heroMedia.style.setProperty('--photo-shift', `${shift}px`);
-
   const nextLink = categories.getBoundingClientRect().top <= header.offsetHeight + 28 ? categoriesLink : dropsLink;
+  updateGenie();
   if (nextLink !== activeLink) {
     activeLink.removeAttribute('aria-current');
     nextLink.setAttribute('aria-current', 'location');
@@ -111,33 +144,6 @@ if (gsap && ScrollTrigger) {
   gsap.registerPlugin(ScrollTrigger);
 
   gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', (context) => {
-    if (window.scrollY < 100) {
-      gsap.fromTo(heroMedia,
-        { clipPath: 'polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)' },
-        {
-          clipPath: 'polygon(0% 0%, 120% 0%, 100% 100%, 0% 100%)',
-          duration: 1.15,
-          ease: 'power4.inOut',
-          clearProps: 'clipPath'
-        }
-      );
-    }
-
-    gsap.fromTo(heroMedia, { '--hero-scale': 1 }, {
-      '--hero-scale': 1.24,
-      ease: 'none',
-      scrollTrigger: { trigger: '.hero', start: 0, end: 'bottom top', scrub: 0.45 }
-    });
-
-    gsap.fromTo('.manifesto-image',
-      { clipPath: 'inset(12% 29% 12% 29% round 16px)' },
-      {
-        clipPath: 'inset(0% 0% 0% 0% round 10px)',
-        ease: 'none',
-        scrollTrigger: { trigger: '.manifesto-image', start: 'top 94%', end: 'top 42%', scrub: 0.4 }
-      }
-    );
-
     ScrollTrigger.batch('.category-card', {
       start: 'top 89%',
       once: true,
