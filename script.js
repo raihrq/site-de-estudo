@@ -144,11 +144,11 @@ if (gsap && ScrollTrigger) {
   gsap.registerPlugin(ScrollTrigger);
 
   gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', (context) => {
-    ScrollTrigger.batch('.category-card', {
+    ScrollTrigger.batch('.morph-card', {
       start: 'top 89%',
       once: true,
       onEnter: (cards) => context.add(() => {
-        const photos = cards.map((card) => card.querySelector('img'));
+        const photos = cards.map((card) => card.querySelector('.morph-image'));
         gsap.fromTo(photos,
           { clipPath: 'inset(100% 0% 0% 0%)' },
           {
@@ -162,4 +162,79 @@ if (gsap && ScrollTrigger) {
       })
     });
   });
+}
+
+const morphCard = document.querySelector('.morph-card');
+
+if (morphCard) {
+  const categoryScenes = [
+    { title: 'Camisetas', image: 'assets/camisetas.jpg', alt: 'Modelo usando camiseta oversized', href: 'https://justapprove.com.br/vestuario/camisetas/', action: 'Ver camisetas' },
+    { title: 'Moletons', image: 'assets/moletons.jpg', alt: 'Modelo usando moletom com capuz', href: 'https://justapprove.com.br/vestuario/moletons/', action: 'Ver moletons' },
+    { title: 'Bonés', image: 'assets/bones.jpg', alt: 'Modelo usando boné preto', href: 'https://justapprove.com.br/acessorios/bones/', action: 'Ver bonés' }
+  ];
+  const morphImage = morphCard.querySelector('.morph-image');
+  const sceneTitles = morphCard.querySelectorAll('[data-morph-rest-title], [data-morph-open-title]');
+  const sceneCounts = morphCard.querySelectorAll('[data-morph-count]');
+  const sceneLink = morphCard.querySelector('[data-morph-link]');
+  const morphBody = morphCard.querySelector('.morph-body');
+  const restTitle = morphCard.querySelector('[data-morph-rest-title]');
+  const openTitle = morphCard.querySelector('[data-morph-open-title]');
+  const sceneDots = [...morphCard.querySelectorAll('[data-morph-scene]')];
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let sceneIndex = 0;
+  let swapTimer;
+
+  function setMorphOpen(open) {
+    morphCard.dataset.open = String(open);
+    morphBody.inert = !open;
+    morphBody.setAttribute('aria-hidden', String(!open));
+    restTitle.setAttribute('aria-hidden', String(open));
+    openTitle.setAttribute('aria-hidden', String(!open));
+    morphCard.setAttribute('aria-label', 'Categorias da Approve, ' + categoryScenes[sceneIndex].title + (open ? ', detalhes abertos' : ''));
+  }
+
+  function showScene(nextIndex) {
+    sceneIndex = (nextIndex + categoryScenes.length) % categoryScenes.length;
+    const scene = categoryScenes[sceneIndex];
+    window.clearTimeout(swapTimer);
+    if (!reducedMotion.matches) morphImage.style.opacity = '0';
+    const update = () => {
+      morphImage.src = scene.image;
+      morphImage.alt = scene.alt;
+      sceneTitles.forEach((title) => { title.textContent = scene.title; });
+      sceneCounts.forEach((count) => { count.textContent = String(sceneIndex + 1).padStart(2, '0') + ' / 03'; });
+      sceneLink.href = scene.href;
+      sceneLink.firstChild.textContent = scene.action + ' ';
+      sceneDots.forEach((dot, index) => dot.setAttribute('aria-current', String(index === sceneIndex)));
+      if (!reducedMotion.matches) requestAnimationFrame(() => { morphImage.style.opacity = '1'; });
+    };
+    if (reducedMotion.matches) update();
+    else swapTimer = window.setTimeout(update, 170);
+  }
+
+  morphCard.addEventListener('pointerenter', (event) => {
+    if (event.pointerType === 'mouse') setMorphOpen(true);
+  });
+  morphCard.addEventListener('pointerleave', (event) => {
+    if (event.pointerType === 'mouse' && !morphCard.contains(document.activeElement)) setMorphOpen(false);
+  });
+  morphCard.addEventListener('focusin', () => setMorphOpen(true));
+  morphCard.addEventListener('focusout', (event) => {
+    if (!morphCard.contains(event.relatedTarget)) setMorphOpen(false);
+  });
+  morphCard.addEventListener('click', (event) => {
+    if (event.target.closest('button, a')) return;
+    if (event.detail === 0) setMorphOpen(morphCard.dataset.open !== 'true');
+    else if (event.pointerType !== 'mouse') setMorphOpen(morphCard.dataset.open !== 'true');
+  });
+  morphCard.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { setMorphOpen(false); return; }
+    if ((event.key === 'Enter' || event.key === ' ') && event.target === morphCard) { event.preventDefault(); setMorphOpen(morphCard.dataset.open !== 'true'); return; }
+    if (morphCard.dataset.open !== 'true') return;
+    if (event.key === 'ArrowRight') { event.preventDefault(); showScene(sceneIndex + 1); }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); showScene(sceneIndex - 1); }
+  });
+  morphCard.querySelector('[data-morph-prev]').addEventListener('click', (event) => { event.stopPropagation(); showScene(sceneIndex - 1); });
+  morphCard.querySelector('[data-morph-next]').addEventListener('click', (event) => { event.stopPropagation(); showScene(sceneIndex + 1); });
+  sceneDots.forEach((dot) => dot.addEventListener('click', (event) => { event.stopPropagation(); showScene(Number(dot.dataset.morphScene)); }));
 }
