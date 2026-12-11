@@ -170,7 +170,7 @@ if (morphCard) {
   });
 
   morphCard.addEventListener('pointerup', (event) => {
-    if (event.pointerType === 'mouse' || event.target.closest('a')) return;
+    if (event.pointerType !== 'touch' || event.target.closest('a')) return;
     setMorphOpen(morphCard.dataset.open !== 'true');
   });
 
