@@ -140,6 +140,59 @@ updateScroll();
 
 const { gsap, ScrollTrigger } = window;
 
+const morphCard = document.querySelector('[data-morph-card]');
+
+if (morphCard) {
+  const details = morphCard.querySelector('.category-morph-details');
+  const caption = morphCard.querySelector('.category-morph-caption');
+
+  function setMorphOpen(open) {
+    morphCard.dataset.open = String(open);
+    details.inert = !open;
+    details.setAttribute('aria-hidden', String(!open));
+    caption.setAttribute('aria-hidden', String(open));
+  }
+
+  morphCard.addEventListener('pointerenter', (event) => {
+    if (event.pointerType === 'mouse') setMorphOpen(true);
+  });
+
+  morphCard.addEventListener('pointerleave', (event) => {
+    if (event.pointerType === 'mouse' && !morphCard.contains(document.activeElement)) setMorphOpen(false);
+  });
+
+  morphCard.addEventListener('focusin', (event) => {
+    if (event.target.matches(':focus-visible')) setMorphOpen(true);
+  });
+
+  morphCard.addEventListener('focusout', (event) => {
+    if (!morphCard.contains(event.relatedTarget) && !morphCard.matches(':hover')) setMorphOpen(false);
+  });
+
+  morphCard.addEventListener('pointerup', (event) => {
+    if (event.pointerType === 'mouse' || event.target.closest('a')) return;
+    setMorphOpen(morphCard.dataset.open !== 'true');
+  });
+
+  morphCard.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      if (morphCard.dataset.open !== 'true') return;
+      setMorphOpen(false);
+      morphCard.focus();
+      return;
+    }
+
+    if ((event.key === 'Enter' || event.key === ' ') && event.target === morphCard) {
+      event.preventDefault();
+      setMorphOpen(morphCard.dataset.open !== 'true');
+    }
+  });
+
+  document.addEventListener('pointerdown', (event) => {
+    if (!morphCard.contains(event.target) && morphCard.dataset.open === 'true') setMorphOpen(false);
+  });
+}
+
 if (gsap && ScrollTrigger) {
   gsap.registerPlugin(ScrollTrigger);
 
